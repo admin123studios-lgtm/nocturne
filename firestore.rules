@@ -1,0 +1,244 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened global primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidArtworkKey(key) {
+      return key in ['rain_night', 'focus_mono', 'drive_highway', 'dawn_clear', 'vinyl_studio'];
+    }
+
+    function isValidProfile(data) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.handle is string && data.handle.size() >= 3 && data.handle.size() <= 24 && data.handle.matches('^[a-z0-9_]+$') &&
+        data.bio is string && data.bio.size() <= 220 &&
+        data.favoriteMood is string && data.favoriteMood.size() >= 1 && data.favoriteMood.size() <= 32 &&
+        data.favoriteEra is string && data.favoriteEra.size() >= 1 && data.favoriteEra.size() <= 32 &&
+        data.isPublic is bool &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 400)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlaylist(data) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 60 &&
+        data.ownerHandle is string && data.ownerHandle.size() >= 3 && data.ownerHandle.size() <= 24 && data.ownerHandle.matches('^[a-z0-9_]+$') &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.subtitle is string && data.subtitle.size() <= 200 &&
+        data.mood is string && data.mood.size() >= 1 && data.mood.size() <= 40 &&
+        data.weather is string && data.weather.size() >= 1 && data.weather.size() <= 40 &&
+        data.activity is string && data.activity.size() >= 1 && data.activity.size() <= 40 &&
+        data.energyLevel is int && data.energyLevel >= 1 && data.energyLevel <= 5 &&
+        data.yearStart is int && data.yearStart >= 1950 && data.yearStart <= 2026 &&
+        data.yearEnd is int && data.yearEnd >= data.yearStart && data.yearEnd <= 2026 &&
+        isValidArtworkKey(data.artworkKey) &&
+        data.visibility in ['public', 'private'] &&
+        data.trackCount is int && data.trackCount >= 1 && data.trackCount <= 25 &&
+        data.spotifyUrl is string && data.spotifyUrl.size() <= 240 &&
+        data.tracks is list && data.tracks.size() >= 1 && data.tracks.size() <= 25 &&
+        data.tracks.size() == data.trackCount &&
+        data.tracks[0] is map &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFollow(data) {
+      return data.followerId is string &&
+        isValidId(data.followerId) &&
+        data.followerId == request.auth.uid &&
+        data.targetUserId is string &&
+        isValidId(data.targetUserId) &&
+        data.followerId != data.targetUserId &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidListeningEvent(data) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.trackTitle is string && data.trackTitle.size() >= 1 && data.trackTitle.size() <= 120 &&
+        data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 100 &&
+        data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 50 &&
+        data.releaseYear is int && data.releaseYear >= 1950 && data.releaseYear <= 2026 &&
+        data.mood is string && data.mood.size() >= 1 && data.mood.size() <= 40 &&
+        data.weather is string && data.weather.size() >= 1 && data.weather.size() <= 40 &&
+        data.activity is string && data.activity.size() >= 1 && data.activity.size() <= 40 &&
+        data.energyLevel is int && data.energyLevel >= 1 && data.energyLevel <= 5 &&
+        data.durationSec is int && data.durationSec >= 10 && data.durationSec <= 3600 &&
+        data.listenedMinutes is number && data.listenedMinutes > 0 && data.listenedMinutes <= 60 &&
+        data.playedAt is timestamp;
+    }
+
+    // 1. Public music profiles (zero PII)
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && (
+        existing().isPublic == true ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+      allow list: if existing().isPublic == true ||
+        (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidProfile(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'displayName', 'handle', 'bio', 'favoriteMood', 'favoriteEra', 'isPublic', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'displayName', 'handle', 'bio', 'favoriteMood', 'favoriteEra', 'photoUrl', 'isPublic', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidProfile(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'favoriteMood', 'favoriteEra', 'photoUrl', 'isPublic', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 2. Private user PII (owner-only isolation)
+    match /usersPrivate/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUserPrivate(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'email', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'email', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserPrivate(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Customized contextual playlists
+    match /playlists/{playlistId} {
+      allow get: if isValidId(playlistId) && (
+        existing().visibility == 'public' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+      allow list: if existing().visibility == 'public' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(playlistId) &&
+        isValidPlaylist(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'ownerName', 'ownerHandle', 'title', 'subtitle', 'mood', 'weather', 'activity', 'energyLevel', 'yearStart', 'yearEnd', 'artworkKey', 'visibility', 'trackCount', 'spotifyUrl', 'tracks', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'ownerName', 'ownerHandle', 'title', 'subtitle', 'mood', 'weather', 'activity', 'energyLevel', 'yearStart', 'yearEnd', 'artworkKey', 'visibility', 'trackCount', 'spotifyUrl', 'tracks', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(playlistId) &&
+        isValidPlaylist(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'visibility', 'artworkKey', 'ownerName', 'ownerHandle', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['spotifyUrl', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['tracks', 'trackCount', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(playlistId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 4. Friend follow edges
+    match /follows/{followId} {
+      allow get: if isSignedIn() && isValidId(followId) && (
+        existing().followerId == request.auth.uid ||
+        existing().targetUserId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        existing().followerId == request.auth.uid ||
+        existing().targetUserId == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(followId) &&
+        isValidFollow(incoming()) &&
+        followId == incoming().followerId + '_' + incoming().targetUserId &&
+        incoming().keys().hasAll(['followerId', 'targetUserId', 'createdAt']) &&
+        incoming().keys().hasOnly(['followerId', 'targetUserId', 'createdAt']) &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/profiles/$(incoming().targetUserId));
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(followId) &&
+        existing().followerId == request.auth.uid;
+    }
+
+    // 5. Listening history analytics events
+    match /listeningEvents/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(eventId) &&
+        isValidListeningEvent(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'trackTitle', 'artist', 'genre', 'releaseYear', 'mood', 'weather', 'activity', 'energyLevel', 'durationSec', 'listenedMinutes', 'playedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'trackTitle', 'artist', 'genre', 'releaseYear', 'mood', 'weather', 'activity', 'energyLevel', 'durationSec', 'listenedMinutes', 'playedAt']) &&
+        incoming().playedAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() && isValidId(eventId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

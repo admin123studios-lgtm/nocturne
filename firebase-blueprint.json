@@ -1,0 +1,113 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Public Music Profile",
+      "description": "Publicly discoverable music identity without PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "handle": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 220 },
+        "favoriteMood": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "favoriteEra": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "handle", "bio", "favoriteMood", "favoriteEra", "isPublic", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "Private User Account Info",
+      "description": "Owner-only PII document isolated from public profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "createdAt", "updatedAt"]
+    },
+    "Playlist": {
+      "title": "Customized Playlist",
+      "description": "User-saved and socially shareable contextual playlist.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "ownerHandle": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subtitle": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "mood": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "weather": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "activity": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "energyLevel": { "type": "integer" },
+        "yearStart": { "type": "integer" },
+        "yearEnd": { "type": "integer" },
+        "artworkKey": { "type": "string", "enum": ["rain_night", "focus_mono", "drive_highway", "dawn_clear", "vinyl_studio"] },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "trackCount": { "type": "integer" },
+        "spotifyUrl": { "type": "string", "maxLength": 240 },
+        "tracks": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "ownerHandle", "title", "subtitle", "mood", "weather", "activity", "energyLevel", "yearStart", "yearEnd", "artworkKey", "visibility", "trackCount", "spotifyUrl", "tracks", "createdAt", "updatedAt"]
+    },
+    "Follow": {
+      "title": "Follow Edge",
+      "description": "Directional follow relationship between two public profiles.",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUserId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerId", "targetUserId", "createdAt"]
+    },
+    "ListeningEvent": {
+      "title": "Listening History Event",
+      "description": "Individual track play event powering the analytics dashboard.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trackTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "artist": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "genre": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "releaseYear": { "type": "integer" },
+        "mood": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "weather": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "activity": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "energyLevel": { "type": "integer" },
+        "durationSec": { "type": "integer" },
+        "listenedMinutes": { "type": "number" },
+        "playedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "trackTitle", "artist", "genre", "releaseYear", "mood", "weather", "activity", "energyLevel", "durationSec", "listenedMinutes", "playedAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Public discoverable music profiles containing zero PII."
+    },
+    "/usersPrivate/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Isolated owner-only private PII document."
+    },
+    "/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/Playlist" },
+      "description": "Customized contextual playlists with public or private visibility."
+    },
+    "/follows/{followId}": {
+      "schema": { "$ref": "#/entities/Follow" },
+      "description": "Follow relationships keyed by followerId_targetUserId."
+    },
+    "/listeningEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/ListeningEvent" },
+      "description": "Private listening history events used to compute time-series analytics."
+    }
+  }
+}

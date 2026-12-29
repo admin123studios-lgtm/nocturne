@@ -1,0 +1,6 @@
+{
+  "name": "Nocturne",
+  "description": "Minimalist dark music curation studio driven by mood, weather, activity, energy level, and release era—with Spotify export, offline track playback, listening analytics, and social profiles.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

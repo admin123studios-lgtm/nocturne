@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Nocturne — Contextual Music Curation",
+  "short_name": "Nocturne",
+  "description": "Minimalist dark music curation studio driven by mood, weather, activity, energy, and release era.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
